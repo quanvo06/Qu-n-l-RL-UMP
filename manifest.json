@@ -1,0 +1,25 @@
+{
+  "name": "Săn & Quản lý ĐRL UMP",
+  "short_name": "ĐRL UMP",
+  "description": "Săn hoạt động, nhắc lịch, lưu minh chứng và tự chấm Điểm Rèn Luyện ĐHYD TP.HCM theo QĐ 1714",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0a6e52",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
