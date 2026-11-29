@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ump-drl-v2';
+const CACHE_NAME = 'ump-drl-v3';
 const ASSETS = [
   './',
   './index.html',

@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Đoàn - Hội Trường Dược ĐHYD TP.HCM",
+    "url": "https://www.facebook.com/TuoiTreTruongDuoc",
+    "type": "facebook",
+    "enabled": true
+  },
+  {
+    "name": "Đoàn Thanh niên - Hội Sinh viên ĐHYD TP.HCM",
+    "url": "https://www.facebook.com/TuoitreYDuoc",
+    "type": "facebook",
+    "enabled": true
+  },
+  {
+    "name": "CLB Quan hệ Quốc tế Trường Dược (PIRC)",
+    "url": "https://www.facebook.com/PIRC.uphcm",
+    "type": "facebook",
+    "enabled": true
+  }
+]

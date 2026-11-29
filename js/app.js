@@ -15,7 +15,8 @@ import {
   saveState,
   syncPull,
   syncPush,
-  uploadEvidenceImage
+  uploadEvidenceImage,
+  updateInboxStatus
 } from './storage.js';
 
 let state = null;
@@ -131,6 +132,39 @@ function renderDashboard() {
     $('#bonusHintBanner').textContent = `✅ Đạt mốc thưởng 1.2 (${earned.breakdown.raw12}đ ≥ 10đ): đã tự động cộng +2đ vào Mục 1.5! Còn dư khả năng tăng thêm ở Phần 1 (+${h.remP1}đ).`;
   } else {
     $('#bonusHintBanner').textContent = `💡 Săn thêm ${h.need12ForBonus}đ hoạt động học thuật (1.2) để mở khóa +2đ thưởng ở Mục 1.5. Dư địa còn lại: P3 (+${h.remP3}đ), P4 (+${h.remP4}đ), P5 (+${h.remP5}đ).`;
+  }
+
+  // Inbox: new posts discovered by Smart DRL Hunter
+  const inboxItems = (state.inbox || []).filter((x) => !x.status || x.status === 'new');
+  const inboxCard = $('#inboxCard');
+  if (inboxItems.length > 0) {
+    inboxCard.style.display = 'block';
+    $('#inboxCountBadge').textContent = `${inboxItems.length} mới`;
+    $('#inboxList').innerHTML = inboxItems
+      .map((item) => `
+        <article class="act-card">
+          <div class="act-head">
+            <div class="act-tags">
+              <span class="pill badge-planned">${escapeHtml(item.priorityTag || 'Bài mới')}</span>
+              <span class="pill pill-muc">Mục ${escapeHtml(item.muc || '3.1.1')}</span>
+              <span class="pill pill-pts">+${Number(item.points) || 0}đ</span>
+            </div>
+          </div>
+          <h3 class="act-title">${escapeHtml(item.program)}</h3>
+          <div class="act-meta">
+            <span>🏛️ ${escapeHtml(item.sourceName || 'Fanpage')}${item.date ? ` • 📅 ${escapeHtml(item.date)}` : ''}${item.deadline ? ` • ⏰ Hạn: ${escapeHtml(item.deadline)}` : ''}</span>
+            ${item.capAdvice ? `<span style="color:var(--primary-dark);">💡 ${escapeHtml(item.capAdvice)}</span>` : ''}
+          </div>
+          <div class="act-actions">
+            ${item.regUrl ? `<a class="btn btn-accent" href="${escapeHtml(item.regUrl)}" target="_blank" rel="noopener">🔗 Link ĐK</a>` : ''}
+            <button class="btn btn-primary" data-inbox-action="approve" data-inbox-id="${escapeHtml(item.id)}" type="button">➕ Lưu (Sắp mở)</button>
+            <button class="btn" data-inbox-action="dismiss" data-inbox-id="${escapeHtml(item.id)}" type="button">⏭️ Bỏ qua</button>
+          </div>
+        </article>
+      `)
+      .join('');
+  } else {
+    inboxCard.style.display = 'none';
   }
 
   // Alerts: upcoming planned/registered + attended missing evidence
@@ -495,9 +529,55 @@ function bindEvents() {
   $('#mucFilterSelect').addEventListener('change', renderList);
   $('#sortSelect').addEventListener('change', renderList);
 
-  // Delegate list & alert actions
+  // Delegate list, inbox & alert actions
   $('#activityListContainer').addEventListener('click', handleCardAction);
   $('#alertsList').addEventListener('click', handleCardAction);
+  $('#inboxList').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-inbox-action]');
+    if (!btn) return;
+    const action = btn.dataset.inboxAction;
+    const id = btn.dataset.inboxId;
+    const idx = (state.inbox || []).findIndex((x) => x.id === id);
+    if (idx === -1) return;
+    const item = state.inbox[idx];
+
+    if (action === 'approve') {
+      const sem = item.semester || state.activeSemester;
+      if (!state.semesters.includes(sem)) state.semesters.push(sem);
+      state.activities.push({
+        id: `act_${Date.now()}`,
+        semester: sem,
+        muc: item.muc || '3.1.1',
+        program: item.program || '',
+        organizer: item.organizer || item.sourceName || '',
+        role: item.role || 'Người tham gia',
+        points: Number(item.points) || 0,
+        status: 'planned',
+        date: item.date || '',
+        time: item.time || '',
+        deadline: item.deadline || '',
+        location: item.location || '',
+        regUrl: item.regUrl || item.postUrl || '',
+        listTitle: '',
+        listUrl: '',
+        stt: '',
+        imageUrl: '',
+        localEvidence: '',
+        notes: `Thêm từ Đề xuất Fanpage (${item.sourceName || ''})`
+      });
+      state.inbox.splice(idx, 1);
+      saveState(state);
+      renderAll();
+      showToast('✅ Đã lưu vào danh sách Sắp mở!');
+      updateInboxStatus(state.sync?.apiUrl, state.sync?.pin, id, 'approved').catch(() => {});
+    } else if (action === 'dismiss') {
+      state.inbox.splice(idx, 1);
+      saveState(state);
+      renderAll();
+      showToast('⏭️ Đã ẩn đề xuất.');
+      updateInboxStatus(state.sync?.apiUrl, state.sync?.pin, id, 'dismissed').catch(() => {});
+    }
+  });
 
   // Announcement parser
   $('#btnParseAnnouncement').addEventListener('click', () => {
@@ -575,6 +655,7 @@ function bindEvents() {
       const res = await syncPull($('#syncApiUrl').value, $('#syncPin').value);
       if (Array.isArray(res.activities)) {
         state.activities = res.activities;
+        if (Array.isArray(res.inbox)) state.inbox = res.inbox;
         res.activities.forEach((a) => {
           if (a.semester && !state.semesters.includes(a.semester)) state.semesters.push(a.semester);
         });

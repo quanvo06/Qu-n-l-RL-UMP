@@ -1,0 +1,26 @@
+name: Daily UMP DRL Digest (20:00 VN)
+
+on:
+  schedule:
+    # 13:00 UTC = 20:00 giờ Việt Nam (GMT+7) mỗi ngày
+    - cron: '0 13 * * *'
+  workflow_dispatch:
+
+jobs:
+  hunt-drl:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run Smart DRL Hunter Daily Digest
+        env:
+          APPS_SCRIPT_URL: ${{ secrets.APPS_SCRIPT_URL }}
+          APPS_SCRIPT_PIN: ${{ secrets.APPS_SCRIPT_PIN }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: node hunter/run_digest.mjs

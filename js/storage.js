@@ -28,6 +28,7 @@ export function createInitialState(seedActivities = []) {
       lastSyncAt: '',
       autoSync: false
     },
+    inbox: [],
     activities: Array.isArray(seedActivities) ? seedActivities : []
   };
 }
@@ -52,6 +53,7 @@ export function loadState(seedActivities = []) {
       },
       sync: { ...base.sync, ...(parsed.sync || {}) },
       semesters: Array.isArray(parsed.semesters) && parsed.semesters.length ? parsed.semesters : base.semesters,
+      inbox: Array.isArray(parsed.inbox) ? parsed.inbox : [],
       activities: Array.isArray(parsed.activities) ? parsed.activities : base.activities
     };
   } catch (err) {
@@ -125,4 +127,23 @@ export async function uploadEvidenceImage(apiUrl, pin, semester, fileName, mimeT
   const data = await res.json();
   if (data.error) throw new Error(data.error);
   return data;
+}
+
+/**
+ * Cập nhật trạng thái bài trong tab Inbox trên Google Sheets (approved / dismissed).
+ */
+export async function updateInboxStatus(apiUrl, pin, id, status) {
+  if (!apiUrl) return { ok: true, localOnly: true };
+  const res = await fetch(apiUrl.trim(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'updateInboxStatus',
+      pin: (pin || '').trim(),
+      id,
+      status
+    })
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
 }
