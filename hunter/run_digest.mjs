@@ -108,7 +108,7 @@ async function main() {
       }
     ];
 
-    const out = processPostsForDigest(mockPosts, [], [], {
+    const out = await processPostsForDigest(mockPosts, [], [], {
       semester: '26-27.HK2',
       nowDate: new Date('2027-03-17T13:00:00Z')
     });
@@ -168,11 +168,14 @@ async function main() {
   const activeSemester = ctx.activeSemester || '26-27.HK2';
   const semActivities = (ctx.activities || []).filter((a) => a.semester === activeSemester);
 
-  const { matchedItems, newSeenIds, scores } = processPostsForDigest(
+  const { matchedItems, newSeenIds, scores } = await processPostsForDigest(
     allRaw,
     semActivities,
     ctx.seenIds || [],
-    { semester: activeSemester }
+    {
+      semester: activeSemester,
+      geminiApiKey: (process.env.GEMINI_API_KEY || '').trim()
+    }
   );
 
   console.log(`📊 Bài thô: ${allRaw.length} | Bài mới lọc ĐRL: ${matchedItems.length}`);

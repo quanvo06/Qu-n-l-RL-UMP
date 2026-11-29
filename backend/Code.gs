@@ -189,6 +189,7 @@ function sendDailyDigestEmail(items, semester, scoreSummary) {
         </div>
         <div>
           ${item.regUrl ? `<a href="${escapeHtml(item.regUrl)}" style="display:inline-block;padding:8px 13px;border-radius:9px;background:#0284c7;color:#fff;text-decoration:none;font-size:13px;font-weight:600;margin-right:6px;">🔗 Mở Link ĐK</a>` : ''}
+          ${item.postUrl ? `<a href="${escapeHtml(item.postUrl)}" style="display:inline-block;padding:8px 13px;border-radius:9px;background:#f1f5f9;color:#0f172a;text-decoration:none;font-size:13px;font-weight:600;margin-right:6px;">📄 Bài viết FB</a>` : ''}
           <a href="${escapeHtml(approveUrl)}" style="display:inline-block;padding:8px 13px;border-radius:9px;background:#0a6e52;color:#fff;text-decoration:none;font-size:13px;font-weight:600;">➕ Lưu vào App ĐRL</a>
         </div>
       </div>

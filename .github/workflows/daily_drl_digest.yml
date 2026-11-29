@@ -29,5 +29,6 @@ jobs:
           APPS_SCRIPT_URL: ${{ secrets.APPS_SCRIPT_URL }}
           APPS_SCRIPT_PIN: ${{ secrets.APPS_SCRIPT_PIN }}
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SEND_TEST_EMAIL: ${{ inputs.send_test_email }}
         run: node hunter/run_digest.mjs

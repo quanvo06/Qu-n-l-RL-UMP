@@ -157,6 +157,7 @@ function renderDashboard() {
           </div>
           <div class="act-actions">
             ${item.regUrl ? `<a class="btn btn-accent" href="${escapeHtml(item.regUrl)}" target="_blank" rel="noopener">🔗 Link ĐK</a>` : ''}
+            ${item.postUrl ? `<a class="btn" href="${escapeHtml(item.postUrl)}" target="_blank" rel="noopener">📄 Bài FB</a>` : ''}
             <button class="btn btn-primary" data-inbox-action="approve" data-inbox-id="${escapeHtml(item.id)}" type="button">➕ Lưu (Sắp mở)</button>
             <button class="btn" data-inbox-action="dismiss" data-inbox-id="${escapeHtml(item.id)}" type="button">⏭️ Bỏ qua</button>
           </div>
