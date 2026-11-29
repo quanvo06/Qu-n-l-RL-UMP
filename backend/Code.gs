@@ -151,20 +151,31 @@ function approveInboxItemById(inboxId) {
   return null;
 }
 
-function sendDailyDigestEmail(items, semester, scoreSummary) {
-  if (!items || !items.length) return false;
+function sendDailyDigestEmail(items, semester, scoreSummary, meta) {
+  const safeItems = Array.isArray(items) ? items : [];
   const recipient = DIGEST_EMAIL || Session.getEffectiveUser().getEmail();
   if (!recipient) return false;
 
   const webAppUrl = ScriptApp.getService().getUrl();
   const todayStr = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy');
-  const subject = `[ĐRL UMP] Bản tin ${todayStr}: ${items.length} hoạt động mới (${semester})`;
+  const subject = safeItems.length > 0
+    ? `[ĐRL UMP] Bản tin ${todayStr}: ${safeItems.length} hoạt động mới (${semester})`
+    : `[ĐRL UMP] Bản tin ${todayStr}: Không có hoạt động mới (${semester})`;
 
   const scoreLine = scoreSummary
     ? `Điểm hiện tại (${semester}): <strong>${scoreSummary.grandTotal}/100đ</strong> (P1:${scoreSummary.p1}/20 • P2:${scoreSummary.p2}/25 • P3:${scoreSummary.p3}/20 • P4:${scoreSummary.p4}/25 • P5:${scoreSummary.p5}/10)`
     : '';
 
-  const cardsHtml = items.map((item) => {
+  const emptyStateHtml = `
+    <div style="border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin-bottom:12px;background:#ffffff;text-align:center;">
+      <div style="font-size:15px;font-weight:700;color:#065f46;margin-bottom:6px;">✅ Hệ thống vẫn đang quét đều đặn!</div>
+      <div style="font-size:13.5px;color:#475569;">
+        Hôm nay đã kiểm tra <strong>${(meta && meta.sourceCount) || 'tất cả'} Fanpage</strong> (${(meta && meta.rawPostCount) || 0} bài viết mới) nhưng chưa có thông báo hoạt động ĐRL nào cần đăng ký.
+      </div>
+    </div>
+  `;
+
+  const cardsHtml = safeItems.length === 0 ? emptyStateHtml : safeItems.map((item) => {
     const approveUrl = `${webAppUrl}?action=approveInbox&id=${encodeURIComponent(item.id)}&pin=${encodeURIComponent(PIN_SECRET)}`;
     const isUrgent = String(item.priorityTag || '').includes('GẤP');
     const isHigh = String(item.priorityTag || '').includes('ƯU TIÊN');
@@ -351,9 +362,12 @@ function doPost(e) {
       inboxSheet.getRange(inboxSheet.getLastRow() + 1, 1, inboxMatrix.length, INBOX_HEADERS.length).setValues(inboxMatrix);
     }
 
-    const emailSent = items.length > 0
-      ? sendDailyDigestEmail(items, payload.semester || ACTIVE_HUNTER_SEMESTER, payload.scoreSummary)
-      : false;
+    const emailSent = sendDailyDigestEmail(
+      items,
+      payload.semester || ACTIVE_HUNTER_SEMESTER,
+      payload.scoreSummary,
+      { sourceCount: payload.sourceCount, rawPostCount: payload.rawPostCount }
+    );
 
     return jsonResponse({ ok: true, savedInbox: items.length, emailSent });
   }

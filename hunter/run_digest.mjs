@@ -190,6 +190,8 @@ async function main() {
       semester: activeSemester,
       items: matchedItems,
       newSeenIds,
+      sourceCount: sources.length,
+      rawPostCount: allRaw.length,
       scoreSummary: {
         grandTotal: scores.grandTotal,
         p1: scores.parts.p1.score,
