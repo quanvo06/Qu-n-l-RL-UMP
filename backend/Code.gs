@@ -9,7 +9,7 @@
 
 const PIN_SECRET = '511246405';
 const ACTIVE_HUNTER_SEMESTER = '26-27.HK2';
-const DIGEST_EMAIL = ''; // Để trống sẽ tự gửi về Gmail của chính tài khoản tạo Script này
+const DIGEST_EMAIL = 'minhquanvo06@gmail.com'; // Hoặc để trống sẽ tự lấy email chủ sở hữu Script (EffectiveUser)
 const PWA_URL = 'https://quanvo06.github.io/Qu-n-l-RL-UMP/';
 const DRIVE_ROOT_FOLDER = 'DRL_UMP_MinhChung';
 
@@ -153,7 +153,7 @@ function approveInboxItemById(inboxId) {
 
 function sendDailyDigestEmail(items, semester, scoreSummary) {
   if (!items || !items.length) return false;
-  const recipient = DIGEST_EMAIL || Session.getActiveUser().getEmail();
+  const recipient = DIGEST_EMAIL || Session.getEffectiveUser().getEmail();
   if (!recipient) return false;
 
   const webAppUrl = ScriptApp.getService().getUrl();
@@ -295,6 +295,36 @@ function doPost(e) {
     }
 
     return jsonResponse({ ok: true, count: activities.length, syncedAt: now });
+  }
+
+  if (payload.action === 'sendTestDigest') {
+    const inboxSheet = getOrCreateSheet(SHEET_INBOX, INBOX_HEADERS);
+    let items = sheetToObjects(inboxSheet, ['points']).filter((x) => x.status === 'new');
+    if (!items.length) {
+      items = [{
+        id: 'test_sample_1',
+        semester: ACTIVE_HUNTER_SEMESTER,
+        sourceName: 'CLB Quan hệ Quốc tế Trường Dược (PIRC)',
+        muc: '1.2.1',
+        points: 1,
+        program: '[BÀI TEST EMAIL] Workshop Học thuật mẫu — Kiểm tra bản tin 20h00',
+        date: '2027-03-20',
+        time: '18:00',
+        deadline: '2027-03-18',
+        location: 'Giảng đường 3B - Trường Dược',
+        regUrl: PWA_URL,
+        priorityTag: '🔥 ƯU TIÊN CAO',
+        urgencyReason: 'Email kiểm thử hệ thống Smart ĐRL Hunter',
+        capAdvice: 'Mục 1.2 đang cần tích lũy để mở khóa thưởng +2đ ở Mục 1.5.'
+      }];
+    }
+    const emailSent = sendDailyDigestEmail(items, ACTIVE_HUNTER_SEMESTER, null);
+    return jsonResponse({
+      ok: true,
+      emailSent,
+      recipient: DIGEST_EMAIL || Session.getEffectiveUser().getEmail(),
+      itemCount: items.length
+    });
   }
 
   if (payload.action === 'saveInboxAndEmail') {

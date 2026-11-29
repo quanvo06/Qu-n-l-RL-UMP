@@ -129,6 +129,20 @@ async function main() {
     throw new Error('Thiếu biến môi trường APPS_SCRIPT_URL trong GitHub Secrets.');
   }
 
+  // Chế độ gửi thử Email ngay lập tức (khi bật checkbox send_test_email trên GitHub Actions)
+  if (String(process.env.SEND_TEST_EMAIL || '').toLowerCase() === 'true') {
+    const testRes = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'sendTestDigest', pin })
+    });
+    if (!testRes.ok) throw new Error(`sendTestDigest HTTP ${testRes.status}`);
+    const testData = await testRes.json();
+    if (testData.error) throw new Error(testData.error);
+    console.log(`📧 Test Email: ${testData.emailSent ? 'ĐÃ GỬI' : 'THẤT BẠI'} (${testData.itemCount} bài -> ${testData.recipient})`);
+    return;
+  }
+
   // 1. Kéo ngữ cảnh hiện tại từ Google Sheets (Sources, Activities, SeenPosts)
   const ctxUrl = new URL(apiUrl);
   ctxUrl.searchParams.set('action', 'hunterContext');
