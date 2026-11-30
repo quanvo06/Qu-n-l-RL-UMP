@@ -13,6 +13,11 @@ const DIGEST_EMAIL = 'minhquanvo06@gmail.com'; // Hoặc để trống sẽ tự
 const PWA_URL = 'https://quanvo06.github.io/Qu-n-l-RL-UMP/';
 const DRIVE_ROOT_FOLDER = 'DRL_UMP_MinhChung';
 
+// Cấu hình Trình kích hoạt hằng ngày (Triggers) gọi thẳng GitHub Actions đúng 20h-21h tối mỗi ngày
+const GITHUB_REPO = 'quanvo06/Qu-n-l-RL-UMP';
+const GITHUB_WORKFLOW_FILE = 'daily_drl_digest.yml';
+const GITHUB_PAT = ''; // Dán Fine-grained Token (chỉ cấp quyền Actions: Read and write cho repo trên)
+
 const SHEET_ACTIVITIES = 'Activities';
 const SHEET_SOURCES = 'Sources';
 const SHEET_INBOX = 'Inbox';
@@ -410,4 +415,32 @@ function doPost(e) {
   }
 
   return jsonResponse({ error: 'Action không được hỗ trợ.' });
+}
+
+/**
+ * Hàm dùng cho Trình kích hoạt theo thời gian (Time-driven Trigger) của Google Apps Script
+ * lúc 20h00-21h00 hằng ngày: chủ động gọi GitHub Actions chạy workflow ngay lập tức,
+ * không phụ thuộc vào bộ cron hay bị trễ/bỏ qua của GitHub.
+ */
+function triggerGithubHunter() {
+  if (!GITHUB_PAT) {
+    throw new Error('Chưa điền GITHUB_PAT trong Code.gs');
+  }
+  const url = `https://api.github.com/repos/${GITHUB_REPO}/actions/workflows/${GITHUB_WORKFLOW_FILE}/dispatches`;
+  const res = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: {
+      Authorization: `Bearer ${GITHUB_PAT}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    },
+    payload: JSON.stringify({ ref: 'main' }),
+    muteHttpExceptions: true
+  });
+  const code = res.getResponseCode();
+  if (code !== 204) {
+    throw new Error(`GitHub dispatch lỗi HTTP ${code}: ${res.getContentText()}`);
+  }
+  Logger.log('✅ Đã kích hoạt GitHub Actions Daily UMP DRL Digest thành công!');
 }

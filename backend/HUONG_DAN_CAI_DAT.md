@@ -31,7 +31,25 @@ Hệ thống dùng **GitHub Actions** (miễn phí 100%) + **Apify Free Tier** (
      - `APIFY_TOKEN`: dán token Apify vừa copy
 3. **Chạy thử ngay lần đầu:**
    - Mở tab **Actions** trên GitHub → chọn **Daily UMP DRL Digest (20:00 VN)** → bấm **Run workflow**.
-   - Từ đó trở đi, đúng **20h00 mỗi tối** hệ thống tự quét các Fanpage mới, lọc bài ĐRL theo trần điểm QĐ 1714, lưu vào tab **`Inbox`** và gửi **1 Email tổng hợp** duy nhất kèm nút bấm **➕ Lưu vào App ĐRL**.
+
+---
+
+## Phần 2B: Bật "Đồng hồ báo thức" Google Apps Script (chạy đúng 20h–21h mỗi tối, không bị GitHub bỏ sót lịch)
+
+1. **Tạo GitHub Fine-grained Token (1 phút):**
+   - Mở https://github.com/settings/tokens?type=beta → bấm **Generate new token**.
+   - **Token name**: `DRL Hunter Trigger`, **Expiration**: `90 days` hoặc `No expiration`.
+   - **Repository access**: chọn **Only select repositories** → chọn `quanvo06/Qu-n-l-RL-UMP`.
+   - **Permissions → Repository permissions → Actions**: chọn **Access: Read and write** → bấm **Generate token** → copy chuỗi token (`github_pat_...`).
+2. **Dán vào `Code.gs` & tạo Trigger hằng ngày:**
+   - Mở Google Apps Script → dán token vào biến `const GITHUB_PAT = 'github_pat_...';` ở đầu file `Code.gs` → bấm **Lưu (`Cmd + S`)**.
+   - *(Khuyên dùng)* Chọn hàm `triggerGithubHunter` ở thanh công cụ phía trên và bấm **Chạy (Run)** 1 lần để kiểm tra xem GitHub Actions có nhảy lên chạy ngay không (và cấp quyền nếu Google hỏi).
+   - Ở menu dọc bên trái Apps Script, bấm biểu tượng **Đồng hồ (Trình kích hoạt / Triggers)** → **+ Thêm trình kích hoạt (Add Trigger)**:
+     - Chọn hàm sẽ chạy: **`triggerGithubHunter`**
+     - Chọn nguồn sự kiện: **Theo thời gian (Time-driven)**
+     - Chọn loại trình kích hoạt: **Bộ hẹn giờ theo ngày (Day timer)**
+     - Chọn thời gian trong ngày: **8 giờ tối đến 9 giờ tối (8pm to 9pm)**
+     - Bấm **Lưu (Save)**.
 
 ---
 
