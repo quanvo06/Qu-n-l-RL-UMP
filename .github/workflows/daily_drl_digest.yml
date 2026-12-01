@@ -1,9 +1,8 @@
 name: Daily UMP DRL Digest (20:00 VN)
 
 on:
-  schedule:
-    # 13:17 UTC = 20:17 giờ Việt Nam (GMT+7) mỗi ngày (dùng phút lẻ để tránh nghẽn giờ tròn :00 của GitHub)
-    - cron: '17 13 * * *'
+  # Hẹn giờ hằng ngày (20h-21h GMT+7) được kích hoạt trực tiếp từ Google Apps Script (triggerGithubHunter)
+  # để tránh lỗi trễ/chạy bù của GitHub Actions schedule cron.
   workflow_dispatch:
     inputs:
       send_test_email:
