@@ -1,8 +1,11 @@
 /**
- * Bộ lọc bài đăng Facebook/Web v2 & Smart Cap Advisor theo QĐ 1714/QĐ-ĐHYD.
- * - Lớp 1: Chặn cứng bài Recap / Tổng kết / Trao giải / Chúc mừng / Quảng cáo (trừ khi có link Form ĐK)
- * - Lớp 2: Bắt buộc có tín hiệu Mở đơn / Link ĐK / Tuyển CTV thực sự (kể cả link ở bình luận)
- * - Lớp 3 (tùy chọn): Gemini Flash xác minh chéo nếu có GEMINI_API_KEY
+ * Bộ lọc bài đăng Facebook/Web v3 & Smart Cap Advisor theo QĐ 1714/QĐ-ĐHYD.
+ * Thiết kế dựa trên phân tích thực tế các Fanpage UMP (Tuổi trẻ Y Dược, Tuổi trẻ Trường Dược, PIRC):
+ * - Cửa 1: Chỉ chặn cứng tiêu đề RECAP, bài Công bố danh sách/Chứng nhận hậu sự kiện, hoặc Quảng cáo thuần.
+ * - Cửa 2: Ưu tiên GIỮ bài có Link đăng ký chính thức (dangkyhoatdongump.vercel.app, forms.gle, ...)
+ *          hoặc mẫu câu "Đăng ký ... : <link>" / "Mở đơn" / "Tuyển CTV" / "Link ở bình luận" —
+ *          không còn chặn nhầm bài "Hội nghị Tổng kết", "Lễ Tôn vinh", "Trao giải" có mở đơn đăng ký!
+ * - Cửa 3 (tùy chọn): Gemini Flash xác minh chéo nếu có GEMINI_API_KEY.
  */
 
 import {
@@ -12,21 +15,30 @@ import {
   parseAnnouncementText
 } from '../js/scoring.js';
 
-const REJECT_PATTERNS = [
-  '[recap', 'recap ', 'tong ket', 'nhin lai', 'da khep lai', 'khep lai thanh cong',
-  'thanh cong ruc ro', 'chuc mung cac thi sinh', 'chuc mung cac doi', 'vinh danh',
-  'le trao giai', 'cam on cac ban da tham gia', 'hen gap lai o mua sau',
-  'coming soon', 'sap ra mat', 'he lo', 'chuc mung ngay', 'nhan dip ky niem',
-  'flash sale', 'uu dai', 'giam gia', 'voucher'
+// Các tên miền đăng ký hoạt động chính thức (loại trừ quanlyhoatdong-ump và tinyurl đứng đơn lẻ)
+const FORM_URL_REGEX = /https?:\/\/(?:dangkyhoatdongump\.vercel\.app|forms\.gle|docs\.google\.com\/forms|forms\.office\.com|forms\.cloud\.microsoft|[^\s/]*hoisinhvien\.com\.vn)[^\s<>"')\]]*/i;
+
+// Mẫu câu "Đăng ký / Mở đơn / Nộp minh chứng ... kèm bất kỳ URL nào" (kể cả link rút gọn bit.ly, tinyurl...)
+const CTA_WITH_URL_REGEX = /(?:dang ky|link dang ky|duong link dang ky|mo don|nop minh chung)[\s\S]{0,80}?(https?:\/\/[^\s<>"')\]]+)/i;
+
+const HEADER_RECAP_PATTERNS = [
+  '[recap', 'recap ', 'recap|', 'recap:', '- recap', '– recap', 'recap cuoc thi', 'recap le '
 ];
 
-const FORM_URL_REGEX = /https?:\/\/(?:forms\.gle|docs\.google\.com\/forms|forms\.office\.com|forms\.cloud\.microsoft|bit\.ly|tinyurl\.com|quanlyhoatdong-ump\.vercel\.app)[^\s<>"')\]]*/i;
+const POST_EVENT_LIST_PATTERNS = [
+  'cong bo danh sach', 'danh sach chung nhan', 'danh sach tham gia', 'danh sach sinh vien tham gia'
+];
+
+const AD_PATTERNS = [
+  'flash sale', 'giam gia', 'voucher'
+];
 
 const REGISTRATION_SIGNAL_KEYWORDS = [
-  'link dang ky', 'dang ky tai', 'dang ky tham gia', 'dang ky ngay', 'dang ky o',
+  'link dang ky', 'duong link dang ky', 'dang ky tham du', 'dang ky tham gia',
+  'dang ky ngay', 'dang ky co vu', 'dang ky tai', 'dang ky o',
   'mo don', 'mo form', 'han chot dang ky', 'deadline dang ky', 'han dang ky',
   'tuyen ctv', 'tuyen cong tac vien', 'tuyen thanh vien', 'tuyen ban to chuc',
-  'cach thuc tham gia', 'the le tham gia', 'quet ma qr de dang ky',
+  'nop minh chung qua google forms', 'quet ma qr de dang ky',
   'duoi binh luan', 'duoi phan binh luan', 'duoi cmt', 'o phan binh luan'
 ];
 
@@ -39,8 +51,22 @@ const URGENCY_KEYWORDS = [
   'ban dau tien', 'slot co han', 'con it slot', 'han chot hom nay', 'gap'
 ];
 
+function extractRegistrationUrl(rawText, normText) {
+  const directMatch = rawText.match(FORM_URL_REGEX);
+  if (directMatch) return directMatch[0];
+
+  const ctaMatch = normText.match(CTA_WITH_URL_REGEX);
+  if (ctaMatch && ctaMatch[1]) {
+    // Lấy lại URL nguyên bản (giữ nguyên hoa/thường cho query param & shortlink)
+    const rawUrls = rawText.match(/https?:\/\/[^\s<>"')\]]+/gi) || [];
+    const found = rawUrls.find((u) => normalizeVi(u) === ctaMatch[1]);
+    return found || ctaMatch[1];
+  }
+  return '';
+}
+
 /**
- * Phân loại bài đăng: chỉ giữ bài có khả năng đăng ký / tham gia thực sự, loại Recap/Intro/Quảng cáo.
+ * Phân loại bài đăng v3: giữ 100% bài mở đơn đăng ký thật, loại Recap / Công bố danh sách / Tin tức / Quảng cáo.
  */
 export function classifyDrlPost(text) {
   const raw = String(text || '').trim();
@@ -49,27 +75,43 @@ export function classifyDrlPost(text) {
   }
 
   const norm = normalizeVi(raw);
-  const hasDirectFormUrl = FORM_URL_REGEX.test(raw);
+  const headerNorm = norm.slice(0, 180);
 
-  // Lớp 1: Chặn cứng Recap / Trao giải / Chúc mừng / Quảng cáo nếu không kèm link Form ĐK trực tiếp
-  const matchedReject = REJECT_PATTERNS.find((p) => norm.includes(p));
-  if (matchedReject && !hasDirectFormUrl) {
-    return { isActionable: false, reason: `Loại bài Recap/Tin tức (${matchedReject.trim()})` };
+  // Cửa 1A: Chặn cứng nếu tiêu đề ghi rõ RECAP
+  const headerRecap = HEADER_RECAP_PATTERNS.find((p) => headerNorm.includes(p));
+  if (headerRecap) {
+    return { isActionable: false, reason: `Loại bài Recap (${headerRecap.trim()})` };
   }
 
-  // Lớp 2: Bắt buộc có tín hiệu mở đơn / đăng ký thực sự
-  const hasRegSignal = hasDirectFormUrl || REGISTRATION_SIGNAL_KEYWORDS.some((kw) => norm.includes(kw));
-  if (!hasRegSignal) {
+  const detectedRegUrl = extractRegistrationUrl(raw, norm);
+  const hasDirectFormUrl = Boolean(detectedRegUrl);
+  const hasRegSignal = REGISTRATION_SIGNAL_KEYWORDS.some((kw) => norm.includes(kw));
+
+  // Cửa 1B: Chặn bài Công bố danh sách / Giấy chứng nhận hậu sự kiện nếu không có tín hiệu mở đơn mới
+  const isPostEventList = POST_EVENT_LIST_PATTERNS.some((p) => norm.includes(p));
+  if (isPostEventList && !hasRegSignal && !FORM_URL_REGEX.test(raw)) {
+    return { isActionable: false, reason: 'Loại bài Công bố danh sách / Chứng nhận hậu sự kiện' };
+  }
+
+  // Cửa 1C: Chặn bài quảng cáo thuần không kèm link Form
+  const matchedAd = AD_PATTERNS.find((p) => norm.includes(p));
+  if (matchedAd && !hasDirectFormUrl) {
+    return { isActionable: false, reason: `Loại bài quảng cáo (${matchedAd})` };
+  }
+
+  // Cửa 2: Ưu tiên GIỮ ngay nếu có link đăng ký thật hoặc tín hiệu mở đơn rõ ràng
+  if (!hasDirectFormUrl && !hasRegSignal) {
     return { isActionable: false, reason: 'Không có link hoặc lời kêu gọi đăng ký tham gia' };
   }
 
   const hasCommentLinkHint = !hasDirectFormUrl && COMMENT_LINK_KEYWORDS.some((kw) => norm.includes(kw));
   return {
     isActionable: true,
+    detectedRegUrl,
     hasDirectFormUrl,
     hasCommentLinkHint,
     reason: hasDirectFormUrl
-      ? 'Có link Form/Đăng ký trực tiếp'
+      ? 'Có link đăng ký trực tiếp'
       : hasCommentLinkHint
       ? 'Mở đơn (link có thể ở phần bình luận FB)'
       : 'Có tín hiệu mở đơn / tuyển CTV'
@@ -148,8 +190,8 @@ export async function verifyWithGemini(text, geminiApiKey) {
     const prompt = `Phân tích bài đăng Facebook sau của sinh viên ĐHYD TP.HCM và trả về JSON thuần (không markdown):
 {"isActionable": boolean, "reason": "ngắn gọn tiếng Việt"}
 Quy tắc:
-- isActionable = true CHỈ KHI bài viết mời sinh viên đăng ký tham gia hoạt động/cuộc thi/hội thảo/tình nguyện/tuyển CTV sắp diễn ra.
-- isActionable = false nếu là bài RECAP, tổng kết, trao giải, chúc mừng ngày lễ, giới thiệu chung hoặc quảng cáo không có đăng ký.
+- isActionable = true CHỈ KHI bài viết mời sinh viên đăng ký tham gia hoạt động/cuộc thi/hội thảo/tình nguyện/tuyển CTV sắp diễn ra (kể cả Hội nghị Tổng kết hay Lễ Tôn vinh nếu đang mở đơn đăng ký).
+- isActionable = false nếu là bài RECAP sự kiện đã qua, công bố danh sách tham gia hậu sự kiện, chúc mừng ngày lễ, vinh danh, giới thiệu chung hoặc quảng cáo không có đăng ký.
 Bài viết:
 ${String(text).slice(0, 1800)}`;
 
@@ -175,7 +217,7 @@ ${String(text).slice(0, 1800)}`;
 }
 
 /**
- * Xử lý toàn bộ bài đăng thô -> lọc trùng, lọc ĐRL 2 lớp, tách thông tin, chấm ưu tiên & sắp xếp.
+ * Xử lý toàn bộ bài đăng thô -> lọc trùng, lọc ĐRL v3, tách thông tin, chấm ưu tiên & sắp xếp.
  */
 export async function processPostsForDigest(rawPosts, currentActivities = [], seenIds = [], options = {}) {
   const nowDate = options.nowDate || new Date();
@@ -211,8 +253,11 @@ export async function processPostsForDigest(rawPosts, currentActivities = [], se
     const priorityTag = urgency.isUrgent ? `🚨 GẤP • ${capEval.tag}` : capEval.tag;
     const sortRank = urgency.isUrgent ? 0 : capEval.priorityRank;
 
-    // Không lấy post.url làm regUrl nếu không tìm thấy link đăng ký thật trong bài
-    const cleanRegUrl = parsed.regUrl && parsed.regUrl !== post.url ? parsed.regUrl : '';
+    // Chỉ lấy link đăng ký thật (ưu tiên detectedRegUrl từ bộ lọc v3), không gán nhầm post.url
+    const cleanRegUrl =
+      cls.detectedRegUrl ||
+      (parsed.regUrl && parsed.regUrl !== post.url && !/quanlyhoatdong-ump/i.test(parsed.regUrl) ? parsed.regUrl : '');
+
     const urgencyNote = [urgency.reason, cls.hasCommentLinkHint ? '💬 Link ĐK có thể ở phần bình luận FB' : '']
       .filter(Boolean)
       .join(' • ');

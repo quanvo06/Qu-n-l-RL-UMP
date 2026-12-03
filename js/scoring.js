@@ -219,7 +219,7 @@ export function parseAnnouncementText(rawText) {
   // URL đăng ký
   const urlMatches = text.match(/https?:\/\/[^\s<>"')\]]+/gi) || [];
   const regUrl =
-    urlMatches.find((u) => /forms\.gle|docs\.google\.com\/forms|forms\.office|forms\.cloud\.microsoft|bit\.ly|tinyurl|ump/i.test(u)) ||
+    urlMatches.find((u) => /dangkyhoatdongump\.vercel\.app|forms\.gle|docs\.google\.com\/forms|forms\.office|forms\.cloud\.microsoft|hoisinhvien\.com\.vn|bit\.ly|tinyurl/i.test(u)) ||
     urlMatches[0] ||
     '';
 
@@ -306,17 +306,17 @@ export function parseAnnouncementText(rawText) {
     muc = /dhyd|dai hoc|ump/.test(normAll) ? '4.2.2' : '4.2.1';
     role = 'Người tham gia';
     points = 2;
-  } else if (/hoc thuat|hoi thao|talkshow|workshop|nckh|khoa hoc|chuyen de|olp|olympic/.test(normAll)) {
-    muc = /ngoai truong|toan quoc|cap dai hoc|dhyd/.test(normAll) ? '1.2.2' : '1.2.1';
+  } else if (/hoc thuat|hoi thao|talkshow|workshop|tap huan|nckh|khoa hoc|chuyen de|olp|olympic|ky nang cap dai hoc/.test(normAll)) {
+    muc = /ngoai truong|toan quoc|cap dai hoc|dhyd|dai hoc y duoc/.test(normAll) ? '1.2.2' : '1.2.1';
     role = 'Người tham gia';
-    points = 1;
+    points = muc === '1.2.2' ? 2 : 1;
   } else if (/ban to chuc|btc|cong tac vien|ctv/.test(normAll)) {
-    muc = /cap dai hoc|dhyd/.test(normAll) ? '3.1.2' : '3.1.1';
+    muc = /cap dai hoc|dhyd|dai hoc y duoc/.test(normAll) ? '3.1.2' : '3.1.1';
     role = 'Ban tổ chức / CTV';
     points = 3;
   } else if (/minigame|check-in|checkin/.test(normAll)) {
     muc = '3.1.3'; role = 'Tham gia minigame'; points = 1;
-  } else if (/cap dai hoc|cap dhyd|lien hoan clb|guinness|toan truong dhyd/.test(normAll)) {
+  } else if (/huy dong luc luong|van hoa cap dai hoc|cap dai hoc|cap dhyd|dai hoc y duoc|lien hoan clb|guinness|toan truong dhyd/.test(normAll)) {
     muc = '3.1.2'; role = 'Người tham gia'; points = 3;
   }
 
